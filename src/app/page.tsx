@@ -2,18 +2,26 @@
 
 import { useState, useEffect } from 'react';
 import { Container, Title, Grid, Card, Text, Button, Group, ActionIcon, Modal, Stack } from '@mantine/core';
-import { IconPlus, IconPlayerPlay, IconTrash, IconPhoto } from '@tabler/icons-react';
+import { IconPlus, IconPlayerPlay, IconTrash, IconPhoto, IconVideo } from '@tabler/icons-react';
 import { getSlideshows, deleteSlideshow } from '@/utils/storage';
 import { SlideshowData } from '@/types/slideshow';
+import { SlideshowRenderer } from '@/components/SlideshowRenderer';
 import Link from 'next/link';
 
 export default function Home() {
   const [slideshows, setSlideshows] = useState<SlideshowData[]>([]);
   const [deleteModalOpen, setDeleteModalOpen] = useState(false);
   const [slideshowToDelete, setSlideshowToDelete] = useState<string | null>(null);
+  const [mounted, setMounted] = useState(false);
+  const [renderingSlideshow, setRenderingSlideshow] = useState<SlideshowData | null>(null);
 
   useEffect(() => {
-    setSlideshows(getSlideshows());
+    const loadSlideshows = async () => {
+      setMounted(true);
+      const data = await getSlideshows();
+      setSlideshows(data);
+    };
+    loadSlideshows();
   }, []);
 
   const handleDelete = (id: string) => {
@@ -21,14 +29,19 @@ export default function Home() {
     setDeleteModalOpen(true);
   };
 
-  const confirmDelete = () => {
+  const confirmDelete = async () => {
     if (slideshowToDelete) {
-      deleteSlideshow(slideshowToDelete);
-      setSlideshows(getSlideshows());
+      await deleteSlideshow(slideshowToDelete);
+      const data = await getSlideshows();
+      setSlideshows(data);
       setDeleteModalOpen(false);
       setSlideshowToDelete(null);
     }
   };
+
+  if (!mounted) {
+    return null;
+  }
 
   return (
     <Container size="xl" py="xl">
@@ -102,11 +115,21 @@ export default function Home() {
                 </Text>
 
                 <Group mt="md" justify="space-between">
-                  <Link href={`/play/${slideshow.id}`}>
-                    <Button variant="light" leftSection={<IconPlayerPlay size={16} />}>
-                      Play
+                  <Group gap="xs">
+                    <Link href={`/play/${slideshow.id}`}>
+                      <Button variant="light" leftSection={<IconPlayerPlay size={16} />}>
+                        Play
+                      </Button>
+                    </Link>
+                    <Button
+                      variant="light"
+                      color="green"
+                      leftSection={<IconVideo size={16} />}
+                      onClick={() => setRenderingSlideshow(slideshow)}
+                    >
+                      Render
                     </Button>
-                  </Link>
+                  </Group>
                   <ActionIcon
                     variant="light"
                     color="red"
@@ -137,6 +160,13 @@ export default function Home() {
           </Button>
         </Group>
       </Modal>
+
+      {renderingSlideshow && (
+        <SlideshowRenderer
+          slideshow={renderingSlideshow}
+          onClose={() => setRenderingSlideshow(null)}
+        />
+      )}
     </Container>
   );
 }
